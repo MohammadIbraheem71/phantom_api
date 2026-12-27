@@ -44,6 +44,7 @@ const BLOCK_MARKERS = [
   /our systems have detected/i,
   /sorry, you have been blocked/i,
 ];
+const SEEN_ATTR = 'data-phantom-seen';
 const POLL_MS = 120;
 const STABLE_MS = 2200;
 const MAX_CONTINUES = 3;
@@ -208,9 +209,9 @@ export class GeminiAdapter implements SiteAdapter {
     await this.dismissOverlays(page);
 
     // Angular recreates response nodes on re-render, so DOM marker attributes are
-    // unreliable. Remember how many response turns existed before submission; the
-    // new answer is always the turn at that 0-based index.
-    const activeTurnIndex = await this.visibleTurnCount(page);
+    // unreliable. Mark turns already present before submission; the new answer is
+    // the first turn without the marker.
+    await this.markExistingTurns(page);
     const input = page.locator(INPUT_VISIBLE).first();
     await input.waitFor({ state: 'visible', timeout: 20_000 });
     await input.focus();
@@ -246,7 +247,7 @@ export class GeminiAdapter implements SiteAdapter {
         .catch(() => false);
       if (generating) stopSeenAt = Date.now();
 
-      const probe = await this.probe(page, activeTurnIndex);
+      const probe = await this.probe(page);
       const currentText = probe.text;
 
       if (currentText && currentText !== previousText) {
